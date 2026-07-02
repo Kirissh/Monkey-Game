@@ -36,6 +36,11 @@ export class Player {
     this.hp = this.stats.maxHp;
     this.dead = false;
 
+    // stamina: fuels sprinting, jumping, rolling, dashing and throwing
+    this.stamMax = 100;
+    this.stam = this.stamMax;
+    this.stamDelay = 0;
+
     // combat / ability state
     this.fireCd = 0;
     this.aiming = false;
@@ -88,7 +93,7 @@ export class Player {
     }
     if (leveled) {
       this.recomputeStats();
-      this.heal(this.stats.maxHp * 0.35);
+      this.heal(this.stats.maxHp * 0.22);
       this.game.audio.play('levelup');
       this.game.effects.ring(this.pos, 0xffd700, 6, 0.8);
       this.game.effects.burst(_v.copy(this.pos).setY(this.pos.y + 1), 0xffd700, 30, 8, 1);
@@ -113,6 +118,14 @@ export class Player {
   }
 
   heal(amount) { this.hp = Math.min(this.stats.maxHp, this.hp + amount); }
+
+  // souls rule: any action is allowed while stamina remains, but hitting empty hurts
+  spendStam(cost) {
+    if (this.stam <= 0) { this.game.ui.stamFlash(); return false; }
+    this.stam = Math.max(0, this.stam - cost);
+    this.stamDelay = this.stam <= 0 ? 1.1 : 0.6;
+    return true;
+  }
 
   // ---------------- level-tier growth: every 3 levels Kimo evolves ----------------
   cosmeticTier() { return Math.min(6, Math.floor((this.level - 1) / 3)); }
@@ -243,6 +256,8 @@ export class Player {
     this.pos.copy(spawn);
     this.vel.set(0, 0, 0);
     this.hp = this.stats.maxHp;
+    this.stam = this.stamMax;
+    this.stamDelay = 0;
     this.dead = false;
     this.swinging = false;
     this.rope.visible = false;
@@ -293,7 +308,13 @@ export class Player {
     const mx = (sinY * iz + cosY * ix), mz = (cosY * iz - sinY * ix);
 
     const inWater = world.groundY(this.pos.x, this.pos.z) < WATER_Y - 0.15;
-    const sprinting = active && input.key('ShiftLeft') && this.onGround && moving && !this.aiming && !inWater;
+    const sprinting = active && input.key('ShiftLeft') && this.onGround && moving && !this.aiming && !inWater && this.stam > 0;
+    if (sprinting) {
+      this.stam = Math.max(0, this.stam - 13 * dt);
+      this.stamDelay = Math.max(this.stamDelay, 0.35);
+    }
+    this.stamDelay = Math.max(0, this.stamDelay - dt);
+    if (this.stamDelay <= 0 && !this.dead) this.stam = Math.min(this.stamMax, this.stam + 26 * dt);
     let speed = 6.2 * this.stats.speed * (sprinting ? 1.5 : 1) * (this.aiming && this.onGround ? 0.55 : 1) * (inWater ? 0.55 : 1);
     if (this.adrenalineT > 0) speed *= 1.4;
 
@@ -342,13 +363,13 @@ export class Player {
 
     // jump
     if (active && input.justPressed('Space') && !this.swinging) {
-      if (this.onGround || this.coyote > 0) {
+      if ((this.onGround || this.coyote > 0) && this.spendStam(10)) {
         this.vel.y = 10.2 * (1 + (this.stats.jump - 1) * 0.45);
         this.onGround = false;
         this.coyote = 0;
         this.jumpsLeft = this.stats.doubleJump ? 1 : 0;
         game.audio.play('jump');
-      } else if (this.jumpsLeft > 0) {
+      } else if (!this.onGround && this.coyote <= 0 && this.jumpsLeft > 0 && this.spendStam(10)) {
         this.jumpsLeft--;
         this.vel.y = 9.4 * (1 + (this.stats.jump - 1) * 0.45);
         game.effects.burst(this.pos, 0xd7ffd7, 8, 3, 0.4);
@@ -485,7 +506,7 @@ export class Player {
       game.audio.play('shield');
     }
     // C — evasive roll
-    if (s.roll && input.justPressed('KeyC') && this.cd.roll <= 0 && this.onGround) {
+    if (s.roll && input.justPressed('KeyC') && this.cd.roll <= 0 && this.onGround && this.spendStam(25)) {
       this.cd.roll = 3;
       this.rollT = 0.45;
       this.invuln = 0.5;
@@ -493,7 +514,7 @@ export class Player {
       game.audio.play('roll');
     }
     // Shift in air — air dash
-    if (s.airDash && input.justPressed('ShiftLeft') && !this.onGround && this.cd.dash <= 0 && !this.swinging) {
+    if (s.airDash && input.justPressed('ShiftLeft') && !this.onGround && this.cd.dash <= 0 && !this.swinging && this.spendStam(20)) {
       this.cd.dash = s.dashCd;
       const dir = moving ? _v.set(mx, 0, mz).normalize() : _v.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       this.vel.x = dir.x * 22; this.vel.z = dir.z * 22;
@@ -502,7 +523,7 @@ export class Player {
       game.audio.play('dash');
     }
     // X — ground pound
-    if (s.groundPound && input.justPressed('KeyX') && !this.onGround && !this.pounding && this.cd.pound <= 0) {
+    if (s.groundPound && input.justPressed('KeyX') && !this.onGround && !this.pounding && this.cd.pound <= 0 && this.spendStam(20)) {
       this.cd.pound = 6;
       this.pounding = true;
       this.vel.set(0, -34, 0);
@@ -569,6 +590,7 @@ export class Player {
     if (this.fireCd > 0 || this.swinging) return;
     const s = this.stats;
     const frenzied = this.frenzyT > 0;
+    if (!frenzied && !this.spendStam(4)) { this.fireCd = 0.2; return; }
     const interval = (0.38 / s.fireRate) / (frenzied ? 3.5 : 1);
     this.fireCd = interval;
     const crit = Math.random() < s.crit;

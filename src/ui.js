@@ -21,7 +21,8 @@ export class UI {
     this.el = {};
     for (const id of ['hud', 'hp-fill', 'hp-text', 'xp-fill', 'level-badge', 'sp-badge', 'quest-title', 'quest-objective',
       'hotbar', 'crosshair', 'notify-stack', 'prompt', 'boss-bar', 'boss-name', 'boss-fill',
-      'hurt-vignette', 'death-overlay', 'victory-overlay', 'victory-stats', 'zone-label', 'xp-pop']) {
+      'hurt-vignette', 'death-overlay', 'death-sub', 'victory-overlay', 'victory-stats', 'zone-label', 'xp-pop',
+      'stam-bar', 'stam-fill']) {
       this.el[id] = document.getElementById(id);
     }
     // damage number pool
@@ -96,12 +97,12 @@ export class UI {
       ctx.fillStyle = e.boss ? '#c04ce8' : '#ff5040';
       ctx.beginPath(); ctx.arc(mx, my, e.boss ? 6 : 3.4, 0, Math.PI * 2); ctx.fill();
     }
-    // quest pickups
+    // quest pickups + lost-XP echoes
     for (const it of this.game.pickups.list) {
-      if (it.type !== 'quest') continue;
+      if (it.type === 'heal') continue;
       const [mx, my] = toMap(it.mesh.position.x, it.mesh.position.z);
       if (!inView(mx, my)) continue;
-      ctx.fillStyle = '#5ee0ff';
+      ctx.fillStyle = it.type === 'soul' ? '#8aff6a' : '#5ee0ff';
       ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill();
     }
     // elder
@@ -193,6 +194,12 @@ export class UI {
     this.el['hurt-vignette'].classList.add('flash');
   }
 
+  stamFlash() {
+    this.el['stam-bar'].classList.remove('flash');
+    void this.el['stam-bar'].offsetWidth;
+    this.el['stam-bar'].classList.add('flash');
+  }
+
   showPrompt(text) { this.el.prompt.textContent = text; this.el.prompt.classList.add('show'); }
   hidePrompt() { this.el.prompt.classList.remove('show'); }
 
@@ -208,7 +215,12 @@ export class UI {
   }
   hideBossBar() { this.boss = null; this.el['boss-bar'].classList.remove('show'); }
 
-  showDeath() { this.el['death-overlay'].classList.add('show'); }
+  showDeath(lostXp = 0) {
+    this.el['death-sub'].textContent = lostXp > 0
+      ? `${lostXp} XP lingers where you fell — return to reclaim it`
+      : 'The jungle spirits carry you home.';
+    this.el['death-overlay'].classList.add('show');
+  }
   hideDeath() { this.el['death-overlay'].classList.remove('show'); }
 
   showVictory(level) {
@@ -230,6 +242,7 @@ export class UI {
     this.el['hp-fill'].style.background = hpFrac > 0.5 ? 'linear-gradient(90deg,#43d456,#7dff8a)'
       : hpFrac > 0.25 ? 'linear-gradient(90deg,#d4a943,#ffd77d)' : 'linear-gradient(90deg,#d44343,#ff7d7d)';
     this.el['hp-text'].textContent = `${Math.ceil(p.hp)} / ${p.stats.maxHp}`;
+    this.el['stam-fill'].style.width = `${Math.max(0, p.stam / p.stamMax) * 100}%`;
     const need = p.level >= MAX_LEVEL ? 1 : xpForLevel(p.level);
     this.el['xp-fill'].style.width = `${Math.min(1, p.xp / need) * 100}%`;
     this.el['level-badge'].textContent = p.level;

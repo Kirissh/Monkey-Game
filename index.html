@@ -35,6 +35,8 @@
       <b>Controls</b>
       <span>WASD move · Mouse look · <b>LMB</b> throw banana · <b>RMB</b> aim</span>
       <span>Space jump · Shift sprint / air-dash · <b>J</b> skill tree · <b>M</b> mute</span>
+      <span>Stamina fuels sprinting, jumping, rolling and throwing — watch the green bar</span>
+      <span>Death drops your unspent XP where you fell — return to reclaim it</span>
       <span>Unlockable: <b>F</b> vine swing · <b>Q</b> frenzy · <b>E</b> roar · <b>R</b> bomb · <b>V</b> boomerang · <b>T</b> shield · <b>C</b> roll · <b>X</b> pound</span>
     </div>
   </div>
@@ -62,6 +64,7 @@
     <div id="level-ring"><span id="level-badge">1</span></div>
     <div class="bars">
       <div class="bar hp"><div id="hp-fill"></div><span id="hp-text"></span></div>
+      <div class="bar stam" id="stam-bar"><div id="stam-fill"></div></div>
       <div class="bar xp"><div id="xp-fill"></div><span id="xp-pop"></span></div>
       <div id="sp-badge"></div>
     </div>
@@ -106,7 +109,7 @@
 </div>
 
 <!-- death / victory -->
-<div id="death-overlay"><h2>🌀 You blacked out…</h2><p>The jungle spirits carry you home.</p></div>
+<div id="death-overlay"><h2>YOU DIED</h2><p id="death-sub">The jungle spirits carry you home.</p></div>
 <div id="victory-overlay">
   <div class="title-inner">
     <h1>👑 THE GOLDEN BANANA IS YOURS</h1>

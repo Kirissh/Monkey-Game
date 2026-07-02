@@ -50,6 +50,7 @@ Then visit `http://localhost:8422`. The game is designed for 1920x1080 and typic
 - **Story mode**: 8-quest campaign from Mossvine Village to the Temple of the Golden Banana, with 7+ letterboxed cutscenes, NPC dialogue, two bosses (the Bullfrog Baron and the Serpent King), and a finale.
 - **~1,300 instanced jungle trees**, swamp, village, ancient temple, drifting clouds, day-lit dynamic shadows that follow the player.
 - **Enemies scale with zones** (Lv 1 grove snakes → Lv 16 Serpent King). Higher-level enemies hit harder, have more HP, and are tinted by tier. The XP curve steepens, so each level-up is earned.
+- **Soulslike combat**: enemies are fast and tanky, and every attack has a glowing wind-up before a lunging strike — read the tell and dodge. A stamina bar fuels sprinting, jumping, rolling, and throwing. Death drops your unspent XP where you fell (**YOU DIED**); make the corpse run to reclaim it before your next death erases it. The jungle heals its wounded while you're out.
 - **33-skill tree** across three branches — Way of the Vine (movement), Banana Arts (combat), Jungle Spirit (survival) — gated by level and prerequisites.
 - **Kimo evolves every 3 levels**: bigger, furrier (fur tufts + a deepening coat), stronger (+8% damage/tier), and faster (+5% speed/tier), up to a golden circlet and champion aura.
 - **Guide arrow & minimap**: a golden arrow above Kimo's head points at the current objective, and a circular minimap tracks enemies (red), bosses (purple), quest items (cyan), the elder (white), and the objective (gold).
