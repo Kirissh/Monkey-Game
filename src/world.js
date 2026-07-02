@@ -63,7 +63,7 @@ export class World {
     this.scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x3e6b34, 1.05));
     const sun = new THREE.DirectionalLight(0xfff1d0, 2.2);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(4096, 4096);
     sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
     sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
     sun.shadow.camera.near = 10; sun.shadow.camera.far = 260;

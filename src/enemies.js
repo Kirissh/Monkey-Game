@@ -11,16 +11,20 @@ const labelCache = new Map();
 function makeLabelMaterial(text, color = '#ffffff') {
   const key = text + color;
   if (labelCache.has(key)) return labelCache.get(key);
+  // high-res canvas (4x) so labels stay crisp up close
   const c = document.createElement('canvas');
-  c.width = 128; c.height = 40;
+  c.width = 512; c.height = 160;
   const ctx = c.getContext('2d');
-  ctx.font = 'bold 26px Trebuchet MS, sans-serif';
+  ctx.font = 'bold 96px Trebuchet MS, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 5;
-  ctx.strokeText(text, 64, 20);
+  ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 14;
+  ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.lineWidth = 16;
+  ctx.strokeText(text, 256, 84);
+  ctx.shadowBlur = 0;
   ctx.fillStyle = color;
-  ctx.fillText(text, 64, 20);
+  ctx.fillText(text, 256, 84);
   const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
   const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
   labelCache.set(key, mat);
   return mat;
