@@ -138,14 +138,28 @@ class Game {
 
   onPlayerDeath() {
     this.setState('dead');
-    this.ui.showDeath();
+    // souls rules: unspent XP stays where you fell — one corpse run to win it back
+    const lostXp = this.player.xp;
+    if (this._soulItem) { this.pickups.remove(this._soulItem); this._soulItem = null; }
+    if (lostXp > 0) {
+      this._soulItem = this.pickups.spawnSoul(this.player.pos, lostXp);
+      this.player.xp = 0;
+    }
+    this.ui.showDeath(lostXp);
     this.audio.play('hurt');
     setTimeout(() => {
+      // the jungle recovers while you're out
+      for (const e of this.enemies.list) {
+        if (e.dead) continue;
+        e.hp = e.maxHp;
+        e.state = 'idle';
+        e.kb.set(0, 0, 0);
+      }
       this.player.respawn(SPAWN);
       this.ui.hideDeath();
       this.setState('play');
       this.input.lock();
-    }, 2600);
+    }, 3200);
   }
 
   save() {

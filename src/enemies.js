@@ -45,14 +45,14 @@ export class Enemy {
     game.scene.add(root);
 
     // stats
-    const base = type === 'snake' ? { hp: 28, dmg: 8, spd: 4.6 } : { hp: 38, dmg: 10, spd: 4.0 };
-    const mult = 1 + (level - 1) * 0.38;
+    const base = type === 'snake' ? { hp: 45, dmg: 12, spd: 6.1 } : { hp: 62, dmg: 15, spd: 5.2 };
+    const mult = 1 + (level - 1) * 0.46;
     this.maxHp = Math.round(base.hp * mult * (boss ? 9 : 1));
     this.hp = this.maxHp;
-    this.damage = Math.round(base.dmg * (1 + (level - 1) * 0.22) * (boss ? 1.7 : 1));
-    this.speed = base.spd * (1 + (level - 1) * 0.035) * (boss ? 1.15 : 1);
-    this.xp = Math.round((12 + level * 10) * (boss ? 8 : 1));
-    this.aggroR = (boss ? 34 : 13 + level * 0.7);
+    this.damage = Math.round(base.dmg * (1 + (level - 1) * 0.26) * (boss ? 1.7 : 1));
+    this.speed = base.spd * (1 + (level - 1) * 0.045) * (boss ? 1.25 : 1);
+    this.xp = Math.round((16 + level * 12) * (boss ? 8 : 1));
+    this.aggroR = (boss ? 34 : 15 + level * 0.8);
     this.attackR = (type === 'snake' ? 1.9 : 2.1) * this.scale;
     this.hitRadius = (type === 'snake' ? 0.9 : 0.85) * this.scale + 0.25;
     this.hitHeight = 0.45 * this.scale;
@@ -135,7 +135,7 @@ export class Enemy {
     const xpMult = diff > 4 ? Math.max(0.15, 1 - (diff - 4) * 0.2) : 1;
     game.player.gainXP(Math.round(this.xp * xpMult * game.player.stats.xpGain));
     game.emit('enemyKilled', this);
-    if (!this.boss && Math.random() < 0.3) game.pickups.spawnHeal(this.root.position);
+    if (!this.boss && Math.random() < 0.18) game.pickups.spawnHeal(this.root.position);
     if (this.barBg) this._setBarsVisible(false);
   }
 
@@ -198,7 +198,7 @@ export class Enemy {
         const dx = player.pos.x - pos.x, dz = player.pos.z - pos.z;
         // frog ranged spit
         if (this.canSpit && dPlayer > 5 && dPlayer < 20 && this.spitCd <= 0) {
-          this.spitCd = this.boss ? 2.2 : 3.5;
+          this.spitCd = this.boss ? 1.8 : 2.8;
           this.animator.set('attack', 0.1, true);
           setTimeout(() => this.animator.set('move'), 400);
           _v.set(player.pos.x, player.pos.y + 1, player.pos.z).sub(pos).normalize();
@@ -236,14 +236,26 @@ export class Enemy {
       case 'attack': {
         this.attackT += dt;
         const dx = player.pos.x - pos.x, dz = player.pos.z - pos.z;
-        this.root.rotation.y = angleLerp(this.root.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 5));
-        if (!this.attackHit && this.attackT > 0.32) {
-          this.attackHit = true;
-          if (dPlayer < this.attackR * 1.35) player.takeDamage(this.damage, game, this);
+        const windup = this.boss ? 0.55 : 0.45;
+        if (!this.attackHit) {
+          // wind-up: track the player and glow hotter until the strike — the dodge window
+          this.root.rotation.y = angleLerp(this.root.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 6));
+          if (this.flashT <= 0) {
+            const k = Math.min(1, this.attackT / windup);
+            for (const m of this.mats) m.emissive.setRGB(k * 0.9, k * 0.1, 0);
+          }
+          if (this.attackT > windup) {
+            this.attackHit = true;
+            if (this.flashT <= 0) for (const m of this.mats) m.emissive.setHex(0x000000);
+            // lunge into the strike
+            _v.set(dx, 0, dz).normalize().multiplyScalar(this.type === 'snake' ? 13 : 9);
+            this.kb.add(_v);
+            if (dPlayer < this.attackR * 1.6) player.takeDamage(this.damage, game, this);
+          }
         }
-        if (this.attackT > 0.75) {
+        if (this.attackT > 0.8) {
           this.state = 'chase';
-          this.attackCd = this.boss ? 1.1 : 1.7 - Math.min(0.6, this.level * 0.04);
+          this.attackCd = this.boss ? 0.8 : 1.15 - Math.min(0.45, this.level * 0.035);
         }
         break;
       }
@@ -433,6 +445,24 @@ export class Pickups {
     this.list.push({ mesh, type: 'heal', t: Math.random() * 6, baseY: mesh.position.y, ttl: 45 });
   }
 
+  // lost XP echo: dropped where you died, glows green until you win it back
+  spawnSoul(pos, xp) {
+    const p = pos.clone();
+    p.y = this.game.world.groundY(p.x, p.z) + 0.7;
+    const mesh = new THREE.Mesh(this.bananaGeo, new THREE.MeshStandardMaterial({
+      color: 0x9dff6a, emissive: 0x55e040, emissiveIntensity: 0.9,
+      transparent: true, opacity: 0.85, metalness: 0.1, roughness: 0.4, flatShading: true,
+    }));
+    mesh.position.copy(p);
+    mesh.scale.setScalar(2.0);
+    const light = new THREE.PointLight(0x7dff5e, 16, 12, 2);
+    light.position.copy(p).y += 1;
+    this.game.scene.add(mesh, light);
+    const item = { mesh, light, type: 'soul', t: 0, baseY: p.y, xp, ttl: Infinity };
+    this.list.push(item);
+    return item;
+  }
+
   spawnQuest(pos, color, onCollect, scale = 2.4) {
     const mesh = new THREE.Mesh(this.bananaGeo, new THREE.MeshStandardMaterial({
       color, emissive: color, emissiveIntensity: 0.55, metalness: 0.4, roughness: 0.3, flatShading: true,
@@ -465,9 +495,15 @@ export class Pickups {
       if (it.ttl <= 0) { this.remove(it); continue; }
       if (!p.dead && it.mesh.position.distanceTo(p.pos) < 1.9) {
         if (it.type === 'heal') {
-          p.heal(15 * p.stats.pickupHeal);
+          p.heal(12 * p.stats.pickupHeal);
           this.game.audio.play('pickup');
           this.game.effects.burst(it.mesh.position, 0xffe14d, 10, 4, 0.5);
+        } else if (it.type === 'soul') {
+          p.gainXP(it.xp);
+          this.game.ui.notify(`🌀 Recovered ${it.xp} lost XP`, 'unlock');
+          this.game.audio.play('levelup');
+          this.game.effects.burst(it.mesh.position, 0x7dff5e, 24, 7, 0.9);
+          if (this.game._soulItem === it) this.game._soulItem = null;
         } else {
           this.game.audio.play('quest');
           this.game.effects.burst(it.mesh.position, 0xffd700, 24, 7, 0.9);

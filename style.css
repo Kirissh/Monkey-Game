@@ -54,6 +54,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1f0d; f
 .bar { position: relative; width: 300px; border-radius: 8px; overflow: hidden; border: 2px solid rgba(0,0,0,0.55); background: rgba(8,20,8,0.75); }
 .bar.hp { height: 22px; }
 .bar.xp { height: 12px; width: 260px; }
+.bar.stam { height: 12px; width: 280px; }
+#stam-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#3dbd5d,#b6e35c); transition: width 0.08s linear; }
+.bar.stam.flash { animation: stamflash 0.35s ease; }
+@keyframes stamflash {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 12px rgba(255,60,40,0.9), inset 0 0 10px rgba(255,60,40,0.85); }
+}
 #hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#43d456,#7dff8a); transition: width 0.2s; }
 #xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#38b6ff,#8de0ff); transition: width 0.25s; }
 #hp-text { position: absolute; inset: 0; text-align: center; font-size: 13px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000; line-height: 20px; }
@@ -195,11 +202,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1f0d; f
 
 /* ---------- death / victory ---------- */
 #death-overlay {
-  position: fixed; inset: 0; z-index: 55; background: rgba(6, 4, 10, 0); display: flex; flex-direction: column;
-  align-items: center; justify-content: center; color: #cbb5ff; pointer-events: none; opacity: 0; transition: opacity 1s;
+  position: fixed; inset: 0; z-index: 55; background: rgba(8, 3, 3, 0); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; color: #9a9a9a; pointer-events: none; opacity: 0; transition: opacity 1.2s;
 }
-#death-overlay.show { opacity: 1; background: rgba(6, 4, 10, 0.82); }
-#death-overlay h2 { font-size: 42px; margin-bottom: 12px; }
+#death-overlay.show { opacity: 1; background: rgba(8, 3, 3, 0.85); }
+#death-overlay h2 {
+  font-size: 72px; margin-bottom: 14px; color: #a3241c; font-weight: 700;
+  letter-spacing: 18px; text-indent: 18px; text-shadow: 0 0 34px rgba(150, 22, 12, 0.75);
+}
 #victory-overlay {
   position: fixed; inset: 0; z-index: 56; display: none; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at 50% 35%, rgba(80, 60, 4, 0.88), rgba(10, 8, 2, 0.95)); color: #ffe9a8; text-align: center;
