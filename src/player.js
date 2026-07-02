@@ -186,8 +186,8 @@ export class Player {
     if (active) {
       if (input.key('KeyW')) iz += 1;
       if (input.key('KeyS')) iz -= 1;
-      if (input.key('KeyA')) ix -= 1;
-      if (input.key('KeyD')) ix += 1;
+      if (input.key('KeyA')) ix += 1;
+      if (input.key('KeyD')) ix -= 1;
     }
     const moving = (ix !== 0 || iz !== 0);
     const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
