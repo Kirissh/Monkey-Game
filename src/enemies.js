@@ -345,10 +345,10 @@ export class Enemies {
     this.list = [];
     this.points = [];
     const rng = mulberry32(777);
-    const counts = { grove: 9, deepJungle: 13, swamp: 14, hollow: 14, temple: 9 };
+    const counts = { grove: 15, deepJungle: 22, swamp: 24, hollow: 24, temple: 15 };
     for (const zone of ZONES) {
       if (zone.safe) continue;
-      const n = counts[zone.id] || 10;
+      const n = counts[zone.id] || 12;
       for (let i = 0; i < n; i++) {
         const a = rng() * Math.PI * 2;
         const r = 12 + rng() * (zone.r - 22);
@@ -377,12 +377,12 @@ export class Enemies {
     // spawners
     for (const pt of this.points) {
       if (pt.enemy) {
-        if (pt.enemy.dead) { pt.enemy = null; pt.timer = 22; }
+        if (pt.enemy.dead) { pt.enemy = null; pt.timer = 14; }
         continue;
       }
       pt.timer -= dt;
       const d = dist2D(pt.x, pt.z, p.x, p.z);
-      if (pt.timer <= 0 && !pt.enemy && d < 170 && d > 24) {
+      if (pt.timer <= 0 && !pt.enemy && d < 170 && d > 20) {
         pt.enemy = this.spawn(pt.type, pt.level, pt.x, pt.z);
       }
     }
