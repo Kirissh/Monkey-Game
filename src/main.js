@@ -12,7 +12,6 @@ import { CutscenePlayer } from './cutscene.js';
 import { Story } from './story.js';
 import { AudioSys } from './audio.js';
 import { Input, lerp, damp } from './utils.js';
-import { computeStats } from './skills.js';
 
 const SAVE_KEY = 'jungleFurySave_v1';
 const SPAWN = new THREE.Vector3(-280, 0, -6);
@@ -41,7 +40,7 @@ class Game {
     // renderer
     const canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -61,7 +60,8 @@ class Game {
     // assets with progress bar
     const barEl = document.getElementById('load-fill');
     this.assets = new Assets();
-    await this.assets.load((f) => { barEl.style.width = `${f * 100}%`; });
+    await this.assets.load((f) => { barEl.style.width = `${f * 100}%`; },
+      this.renderer.capabilities.getMaxAnisotropy());
 
     // systems
     this.input = new Input(canvas);
@@ -167,7 +167,7 @@ class Game {
       p.level = data.player.level; p.xp = data.player.xp;
       p.skillPoints = data.player.skillPoints;
       p.owned = new Set(data.player.owned);
-      p.stats = computeStats(p.owned);
+      p.recomputeStats();
       p.pos.set(...data.player.pos);
       p.hp = data.player.hp ?? 100;
       this.story.restore(data.story || {});

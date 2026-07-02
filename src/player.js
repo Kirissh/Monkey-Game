@@ -32,7 +32,7 @@ export class Player {
     this.xp = 0;
     this.skillPoints = 1;
     this.owned = new Set();
-    this.stats = computeStats(this.owned);
+    this.recomputeStats();
     this.hp = this.stats.maxHp;
     this.dead = false;
 
@@ -87,6 +87,8 @@ export class Player {
       leveled = true;
     }
     if (leveled) {
+      this.recomputeStats();
+      this.heal(this.stats.maxHp * 0.35);
       this.game.audio.play('levelup');
       this.game.effects.ring(this.pos, 0xffd700, 6, 0.8);
       this.game.effects.burst(_v.copy(this.pos).setY(this.pos.y + 1), 0xffd700, 30, 8, 1);
@@ -102,7 +104,7 @@ export class Player {
     this.skillPoints -= skill.cost;
     this.owned.add(skill.id);
     const oldMax = this.stats.maxHp;
-    this.stats = computeStats(this.owned);
+    this.recomputeStats();
     this.hp += Math.max(0, this.stats.maxHp - oldMax);
     this.game.audio.play('unlock');
     this.game.ui.notify(`${skill.icon} ${skill.name} unlocked!`, 'unlock');
@@ -111,6 +113,102 @@ export class Player {
   }
 
   heal(amount) { this.hp = Math.min(this.stats.maxHp, this.hp + amount); }
+
+  // ---------------- level-tier growth: every 3 levels Kimo evolves ----------------
+  cosmeticTier() { return Math.min(6, Math.floor((this.level - 1) / 3)); }
+
+  recomputeStats() {
+    const tier = this.cosmeticTier();
+    const s = computeStats(this.owned);
+    s.damage *= 1 + tier * 0.08;   // stronger…
+    s.speed *= 1 + tier * 0.05;    // …and faster with every tier
+    s.maxHp += tier * 12;
+    this.stats = s;
+    this.applyCosmetics(tier);
+    return s;
+  }
+
+  applyCosmetics(tier) {
+    if (this._cosTier === tier) return;
+    const first = this._cosTier === undefined;
+    this._cosTier = tier;
+    this.root.scale.setScalar(1 + tier * 0.055);  // bigger
+    // furrier: coat deepens toward a rich dark brown
+    if (!this._baseCols) {
+      this._baseCols = new Map();
+      this.visual.traverse((o) => {
+        if (o.isMesh) { o.material = o.material.clone(); this._baseCols.set(o, o.material.color.clone()); }
+      });
+    }
+    const fur = new THREE.Color(0x6b4118);
+    for (const [mesh, base] of this._baseCols) mesh.material.color.copy(base).lerp(fur, Math.min(0.6, tier * 0.11));
+    this._buildTierAccessories(tier);
+    if (!first && this.game.ui) {
+      this.game.ui.notify(`💪 Kimo evolves! Bigger, furrier, stronger, faster`, 'levelup');
+      this.game.effects.ring(this.pos, 0xffb300, 6, 0.9);
+      this.game.effects.burst(_v.copy(this.pos).setY(this.pos.y + 1), 0xffb300, 26, 7, 0.9);
+      this.game.audio.play('roar');
+    }
+  }
+
+  _findBone(re) {
+    let found = null;
+    this.visual.traverse((o) => { if (!found && o.isBone && re.test(o.name)) found = o; });
+    return found;
+  }
+
+  _tuft(len, r, color) {
+    return new THREE.Mesh(new THREE.ConeGeometry(r, len, 5),
+      new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 1 }));
+  }
+
+  _buildTierAccessories(tier) {
+    for (const a of this._acc || []) a.parent?.remove(a);
+    this._acc = [];
+    this._aura = null;
+    // offsets are world-meters; divide by the parent's world scale so they land right on any rig
+    const add = (parent, mesh, px, py, pz, rx = 0, rz = 0) => {
+      parent.updateWorldMatrix(true, false);
+      const ws = parent.getWorldScale(_v2).x || 1;
+      const inv = 1 / ws;
+      mesh.scale.multiplyScalar(inv);
+      mesh.position.set(px * inv, py * inv, pz * inv);
+      mesh.rotation.set(rx, 0, rz);
+      parent.add(mesh);
+      this._acc.push(mesh);
+    };
+    const head = this._findBone(/head/i) || this.root.userData.parts?.head;
+    const spine = this._findBone(/spine|chest|torso/i) || this.root.userData.parts?.body;
+    const brown = 0x4e2e10, gold = 0xffc832;
+    if (tier >= 1 && head) { // mohawk fur tufts, more + longer each tier
+      for (let i = 0; i < 2 + tier; i++) {
+        const t = this._tuft(0.15 + tier * 0.02, 0.045, brown);
+        add(head, t, 0, 0.1 + 0.015 * i, 0.09 - i * 0.06, -0.4 + i * 0.2, (Math.random() - 0.5) * 0.25);
+      }
+    }
+    if (tier >= 2 && spine) { // shoulder & back mane
+      const n = 3 + tier;
+      for (let i = 0; i < n; i++) {
+        const t = this._tuft(0.14 + tier * 0.02, 0.05, brown);
+        const a = (i / (n - 1)) * Math.PI - Math.PI / 2;
+        add(spine, t, Math.sin(a) * 0.18, 0.08, -0.1, -0.7, Math.sin(a) * 0.9);
+      }
+    }
+    if (tier >= 4 && head) { // golden circlet — a champion in the making
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.024, 6, 16),
+        new THREE.MeshStandardMaterial({ color: gold, metalness: 0.85, roughness: 0.25, emissive: 0x8a6400, emissiveIntensity: 0.4 }));
+      add(head, ring, 0, 0.12, 0, Math.PI / 2, 0);
+    }
+    if (tier >= 6) { // apex: golden aura ring at the feet
+      const aura = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 6, 32),
+        new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.45, depthWrite: false }));
+      aura.rotation.x = Math.PI / 2;
+      aura.position.y = 0.12;
+      this.root.add(aura);
+      this._acc.push(aura);
+      this._aura = aura;
+    }
+  }
 
   takeDamage(amount, game) {
     if (this.dead || this.invuln > 0) return;
@@ -287,6 +385,7 @@ export class Player {
       if (Math.random() < dt * 4) game.effects.burst(_v.copy(this.pos).setY(this.pos.y + 1), 0xffd700, 1, 1.5, 0.7, 0.6);
     }
     if (this.shieldMesh.visible) this.shieldMesh.position.copy(this.pos).y += 0.9;
+    if (this._aura) this._aura.material.opacity = 0.35 + Math.sin(game.elapsed * 4) * 0.14;
 
     // ---------- camera ----------
     this._updateCamera(rawDt, world, game);
