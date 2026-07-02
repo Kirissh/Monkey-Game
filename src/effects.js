@@ -15,9 +15,19 @@ export class Effects {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
+    // soft round particle texture (crisper than default square points)
+    const pc = document.createElement('canvas');
+    pc.width = pc.height = 64;
+    const pctx = pc.getContext('2d');
+    const grad = pctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    pctx.fillStyle = grad;
+    pctx.fillRect(0, 0, 64, 64);
     const mat = new THREE.PointsMaterial({
-      size: 0.22, vertexColors: true, transparent: true, opacity: 0.95,
-      depthWrite: false, sizeAttenuation: true,
+      size: 0.26, map: new THREE.CanvasTexture(pc), vertexColors: true, transparent: true,
+      opacity: 0.95, depthWrite: false, sizeAttenuation: true, alphaTest: 0.02,
     });
     this.points = new THREE.Points(geo, mat);
     this.points.frustumCulled = false;

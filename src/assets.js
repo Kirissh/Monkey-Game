@@ -36,11 +36,14 @@ export class Assets {
     this.loader = new GLTFLoader();
   }
 
-  async load(onProgress) {
+  async load(onProgress, maxAnisotropy = 4) {
     let done = 0;
     await Promise.all(MODEL_NAMES.map(async (name) => {
       try {
         const g = await this.loader.loadAsync(MODEL_DIR + name + '.glb');
+        g.scene.traverse((o) => {
+          if (o.isMesh && o.material?.map) o.material.map.anisotropy = maxAnisotropy;
+        });
         // Normalize: compute uniform scale + ground offset once per model.
         const box = new THREE.Box3().setFromObject(g.scene);
         const size = box.getSize(new THREE.Vector3());

@@ -20,6 +20,7 @@ export class Story {
     this._buildElder();
     this._buildGoldenBanana();
     this._buildBeacon();
+    this._buildArrow();
 
     game.on('enemyKilled', (e) => this._onKill(e));
   }
@@ -69,6 +70,24 @@ export class Story {
     beacon.visible = false;
     this.game.scene.add(beacon);
     this.beacon = beacon;
+  }
+
+  _buildArrow() {
+    // golden guide arrow hovering over Kimo's head, pointing at the objective
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffc832, emissive: 0xa87400, emissiveIntensity: 0.9,
+      metalness: 0.6, roughness: 0.3, transparent: true, opacity: 0.92,
+    });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 8), mat);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = 0.32;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.42), mat);
+    shaft.position.z = -0.1;
+    grp.add(tip, shaft);
+    grp.visible = false;
+    this.game.scene.add(grp);
+    this.arrow = grp;
   }
 
   // ---------------- quests ----------------
@@ -250,7 +269,7 @@ export class Story {
       game.ui.hidePrompt();
     }
 
-    if (!q) { this.beacon.visible = false; return; }
+    if (!q) { this.beacon.visible = false; this.arrow.visible = false; return; }
 
     // beacon follows objective
     const target = q.target();
@@ -260,6 +279,18 @@ export class Story {
 
     // reach-based triggers
     const dTarget = dist2D(player.pos.x, player.pos.z, target.x, target.z);
+
+    // guide arrow above Kimo's head
+    this.arrow.visible = game.state === 'play' && dTarget > 5 && !player.dead;
+    if (this.arrow.visible) {
+      const bob = Math.sin(game.elapsed * 3) * 0.1;
+      const headY = player.pos.y + 2.15 * player.root.scale.x + bob;
+      this.arrow.position.set(player.pos.x, headY, player.pos.z);
+      this.arrow.lookAt(target.x, target.y + 1, target.z);
+      // pulse faster when close — you're getting warm
+      const pulse = dTarget < 25 ? 6 : 3;
+      this.arrow.children[0].material.emissiveIntensity = 0.7 + Math.sin(game.elapsed * pulse) * 0.35;
+    }
 
     if (this.questIndex === 3) {
       if (this.kills >= 6 && dTarget < 5) {

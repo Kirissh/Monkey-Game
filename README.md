@@ -47,12 +47,14 @@ Then visit `http://localhost:8422`. The game is designed for 1920x1080 and typic
 
 ## Game Overview
 
-- **Story mode:** An eight-quest campaign from Mossvine Village to the Temple of the Golden Banana, including cutscenes, NPC dialogue, two bosses (the Bullfrog Baron and the Serpent King), and a finale sequence.
-- **World:** Approximately 1,300 instanced jungle trees, swamp terrain, a village, an ancient temple, atmospheric clouds, and dynamic lighting with shadows that follow the player.
-- **Combat:** Enemies scale by zone (Level 1 grove snakes through Level 16 Serpent King). Higher-level enemies have increased health and damage and are visually distinguished by tier tinting. Experience gain is tuned so progression requires sustained play.
-- **Progression:** Thirty-three unlockable skills across three branches (Way of the Vine, Banana Arts, Jungle Spirit), gated by player level and prerequisites.
-- **Audio:** Sound effects, ambient jungle audio, and background music are synthesized at runtime using the Web Audio API. No external audio files are required.
-- **Persistence:** Quest and level progress are saved automatically to `localStorage`.
+- **Story mode**: 8-quest campaign from Mossvine Village to the Temple of the Golden Banana, with 7+ letterboxed cutscenes, NPC dialogue, two bosses (the Bullfrog Baron and the Serpent King), and a finale.
+- **~1,300 instanced jungle trees**, swamp, village, ancient temple, drifting clouds, day-lit dynamic shadows that follow the player.
+- **Enemies scale with zones** (Lv 1 grove snakes → Lv 16 Serpent King). Higher-level enemies hit harder, have more HP, and are tinted by tier. The XP curve steepens, so each level-up is earned.
+- **33-skill tree** across three branches — Way of the Vine (movement), Banana Arts (combat), Jungle Spirit (survival) — gated by level and prerequisites.
+- **Kimo evolves every 3 levels**: bigger, furrier (fur tufts + a deepening coat), stronger (+8% damage/tier), and faster (+5% speed/tier), up to a golden circlet and champion aura.
+- **Guide arrow & minimap**: a golden arrow above Kimo's head points at the current objective, and a circular minimap tracks enemies (red), bosses (purple), quest items (cyan), the elder (white), and the objective (gold).
+- **Procedural audio**: all SFX, ambient birds, and a generative jungle-drum groove (djembe, congas, shaker, log-drum riffs, flute calls) are synthesized in WebAudio at runtime. No audio files.
+- **Saves automatically** (localStorage) on quest and level progress.
 
 ## Project Structure
 

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { SKILLS } from './skills.js';
 import { xpForLevel, MAX_LEVEL } from './skills.js';
-import { projectToScreen } from './utils.js';
+import { projectToScreen, fbm2, dist2D } from './utils.js';
+import { WORLD_SIZE, WATER_Y, getHeight, zoneById } from './world.js';
 
 const ACTIVE_CD_MAP = {
   bananaFrenzy: 'frenzy', primalRoar: 'roar', explosiveBananas: 'explosive',
@@ -36,6 +37,110 @@ export class UI {
     this.zoneShown = '';
     this.xpPopT = 0; this.xpPopSum = 0;
     this._notifyCount = 0;
+    this._buildMinimap();
+  }
+
+  // ---------------- minimap ----------------
+  _buildMinimap() {
+    // pre-render the whole island once
+    const N = 192;
+    const base = document.createElement('canvas');
+    base.width = base.height = N;
+    const bctx = base.getContext('2d');
+    const img = bctx.createImageData(N, N);
+    const tp = zoneById('temple');
+    for (let py = 0; py < N; py++) {
+      for (let px = 0; px < N; px++) {
+        const x = (px / N - 0.5) * WORLD_SIZE, z = (py / N - 0.5) * WORLD_SIZE;
+        const h = getHeight(x, z);
+        let r, g, b;
+        if (h < WATER_Y) { r = 46; g = 122; b = 108; }
+        else if (h < WATER_Y + 0.9) { r = 178; g = 166; b = 112; }
+        else {
+          const trees = fbm2(x * 0.02 + 50, z * 0.02 + 50, 2) > 0.34;
+          const k = Math.min(1, (h - 2) / 20);
+          if (trees) { r = 32; g = 96 - k * 20; b = 38; }
+          else { r = 74; g = 150 - k * 28; b = 64; }
+        }
+        if (dist2D(x, z, tp.cx, tp.cz) < 40) { r = 172; g = 164; b = 142; }
+        const i = (py * N + px) * 4;
+        img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+      }
+    }
+    bctx.putImageData(img, 0, 0);
+    this.mapBase = base;
+    this.mapCanvas = document.getElementById('minimap');
+    this.mapCtx = this.mapCanvas.getContext('2d');
+  }
+
+  _drawMinimap() {
+    const ctx = this.mapCtx, S = this.mapCanvas.width;
+    const p = this.game.player;
+    const R = 95; // world-units radius shown
+    const scale = this.mapBase.width / WORLD_SIZE;
+    ctx.clearRect(0, 0, S, S);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); ctx.clip();
+    const sw = R * 2 * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.mapBase,
+      (p.pos.x + WORLD_SIZE / 2) * scale - sw / 2, (p.pos.z + WORLD_SIZE / 2) * scale - sw / 2, sw, sw,
+      0, 0, S, S);
+    const toMap = (wx, wz) => [(wx - p.pos.x) / R * (S / 2) + S / 2, (wz - p.pos.z) / R * (S / 2) + S / 2];
+    const inView = (mx, my) => (mx - S / 2) ** 2 + (my - S / 2) ** 2 < (S / 2 - 6) ** 2;
+    // enemies
+    for (const e of this.game.enemies.list) {
+      if (e.dead) continue;
+      const [mx, my] = toMap(e.root.position.x, e.root.position.z);
+      if (!inView(mx, my)) continue;
+      ctx.fillStyle = e.boss ? '#c04ce8' : '#ff5040';
+      ctx.beginPath(); ctx.arc(mx, my, e.boss ? 6 : 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+    // quest pickups
+    for (const it of this.game.pickups.list) {
+      if (it.type !== 'quest') continue;
+      const [mx, my] = toMap(it.mesh.position.x, it.mesh.position.z);
+      if (!inView(mx, my)) continue;
+      ctx.fillStyle = '#5ee0ff';
+      ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    // elder
+    const story = this.game.story;
+    if (story) {
+      const [ex, ey] = toMap(story.elder.pos.x, story.elder.pos.z);
+      if (inView(ex, ey)) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, ey, 3.4, 0, Math.PI * 2); ctx.fill(); }
+      // objective marker (clamped to the rim)
+      const q = story.questIndex >= 0 ? story.quests[story.questIndex] : null;
+      if (q) {
+        const t = q.target();
+        let dx = t.x - p.pos.x, dz = t.z - p.pos.z;
+        const d = Math.hypot(dx, dz);
+        const maxD = R * 0.92;
+        if (d > maxD) { dx *= maxD / d; dz *= maxD / d; }
+        const mx = dx / R * (S / 2) + S / 2, my = dz / R * (S / 2) + S / 2;
+        ctx.fillStyle = '#ffd117';
+        ctx.save();
+        ctx.translate(mx, my); ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.restore();
+      }
+    }
+    // player wedge
+    ctx.save();
+    ctx.translate(S / 2, S / 2);
+    ctx.rotate(Math.atan2(Math.sin(p.faceYaw), -Math.cos(p.faceYaw)));
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(-6, 7); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+    // north tick
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 15px Trebuchet MS';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', S / 2, 16);
   }
 
   // ---------------- hotbar ----------------
@@ -168,6 +273,9 @@ export class UI {
       this.xpPopT -= dt;
       if (this.xpPopT <= 0) { this.el['xp-pop'].classList.remove('show'); this.xpPopSum = 0; }
     }
+
+    // minimap
+    if (this.game.state === 'play' || this.game.state === 'skilltree') this._drawMinimap();
 
     // damage numbers
     for (const d of this.dmgPool) {

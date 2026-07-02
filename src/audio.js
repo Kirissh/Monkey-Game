@@ -124,18 +124,99 @@ export class AudioSys {
     setTimeout(chirp, 1500);
   }
 
+  // tuned membrane drum: pitch-dropping sine + attack click
+  _drum(freq, dur = 0.3, vol = 0.2, at = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = at || this._now();
+    const o = this.ctx.createOscillator();
+    const gn = this.ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * 0.45), t + dur * 0.8);
+    gn.gain.setValueAtTime(vol, t);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(gn); gn.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  _noiseAt(t, dur, vol, freq, q = 1.5) {
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    const gn = this.ctx.createGain();
+    gn.gain.setValueAtTime(vol, t);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(gn); gn.connect(this.master);
+    src.start(t);
+  }
+
+  _pluckAt(t, freq, dur = 0.4, vol = 0.06, type = 'triangle') {
+    const o = this.ctx.createOscillator();
+    const gn = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    gn.gain.setValueAtTime(vol, t);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(gn); gn.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
   _music() {
-    // slow generative pentatonic marimba
-    const scale = [262, 294, 330, 392, 440, 523, 587];
-    let idx = 2;
-    const pluck = () => {
-      if (!this.muted) {
-        idx = Math.max(0, Math.min(scale.length - 1, idx + Math.floor(Math.random() * 3) - 1));
-        this._blip(scale[idx], 0.9, 'triangle', 0.045);
-        if (Math.random() < 0.3) this._blip(scale[idx] / 2, 1.4, 'sine', 0.035, 0, 0.12);
+    // Jungle groove: djembe + congas + shaker with swing, log-drum riffs, flute calls.
+    // Lookahead scheduler keeps timing tight against the audio clock.
+    const bpm = 108;
+    const step16 = 60 / bpm / 4;
+    const swing = step16 * 0.16;
+    // A-minor pentatonic riffs, log-drum style (call & response, one per 2 bars)
+    const RIFFS = [
+      [[0, 220], [2, 262], [4, 330], [7, 294], [8, 220], [12, 330], [14, 392]],
+      [[0, 330], [3, 294], [6, 262], [8, 220], [11, 262], [12, 330]],
+      [[0, 440], [2, 392], [4, 330], [8, 294], [10, 262], [12, 220], [14, 262]],
+      [[0, 220], [4, 220], [6, 330], [8, 392], [12, 440], [14, 392]],
+    ];
+    let step = 0;
+    let nextT = this.ctx.currentTime + 0.1;
+    let riff = RIFFS[0];
+    this._musicTimer = setInterval(() => {
+      if (!this.ctx) return;
+      while (nextT < this.ctx.currentTime + 0.25) {
+        const t16 = step % 16;
+        const bar = Math.floor(step / 16);
+        const t = nextT + (t16 % 2 === 1 ? swing : 0);
+        if (!this.muted) {
+          // djembe bass on the one, ghost on the offbeat
+          if (t16 === 0) this._drum(58, 0.5, 0.22, t);
+          if (t16 === 10) this._drum(58, 0.4, 0.15, t);
+          // congas
+          if (t16 === 4 || t16 === 12) this._drum(150, 0.18, 0.13, t);
+          if (t16 === 7 || t16 === 15) this._drum(210, 0.12, 0.1, t);
+          if (t16 === 2 && bar % 2 === 1) this._drum(180, 0.12, 0.08, t);
+          // shaker 8ths + ghost 16ths
+          if (t16 % 4 === 0) this._noiseAt(t, 0.05, 0.035, 6500, 2);
+          else if (t16 % 2 === 0) this._noiseAt(t, 0.04, 0.02, 7000, 2);
+          // log-drum riff (every other bar answers)
+          if (t16 === 0 && bar % 2 === 0) riff = RIFFS[Math.floor(Math.random() * RIFFS.length)];
+          for (const [s, f] of riff) {
+            if (s === t16 && (bar % 2 === 0 || Math.random() < 0.6)) {
+              this._pluckAt(t, f, 0.5, 0.055);
+              this._pluckAt(t, f / 2, 0.7, 0.03, 'sine');
+            }
+          }
+          // rare distant flute call
+          if (t16 === 0 && bar % 8 === 5) {
+            const f = [523, 587, 659][Math.floor(Math.random() * 3)];
+            this._pluckAt(t, f, 1.6, 0.028, 'sine');
+            this._pluckAt(t + 0.5, f * 1.19, 1.1, 0.022, 'sine');
+          }
+        }
+        nextT += step16;
+        step++;
       }
-      setTimeout(pluck, 700 + Math.random() * 900);
-    };
-    setTimeout(pluck, 800);
+    }, 90);
   }
 }
