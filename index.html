@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jungle Fury — Quest for the Golden Banana</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- loading -->
+<div id="loading">
+  <h1>🍌 JUNGLE FURY</h1>
+  <p>Loading the jungle…</p>
+  <div class="load-bar"><div id="load-fill"></div></div>
+</div>
+
+<!-- title -->
+<div id="title-screen" class="hidden">
+  <div class="title-inner">
+    <h1>🐒 JUNGLE FURY</h1>
+    <h2>Quest for the Golden Banana</h2>
+    <button id="btn-new" class="menu-btn">🌿 New Game</button>
+    <button id="btn-continue" class="menu-btn hidden">💾 Continue</button>
+    <div class="controls-card">
+      <b>Controls</b>
+      <span>WASD move · Mouse look · <b>LMB</b> throw banana · <b>RMB</b> aim</span>
+      <span>Space jump · Shift sprint / air-dash · <b>J</b> skill tree · <b>M</b> mute</span>
+      <span>Unlockable: <b>F</b> vine swing · <b>Q</b> frenzy · <b>E</b> roar · <b>R</b> bomb · <b>V</b> boomerang · <b>T</b> shield · <b>C</b> roll · <b>X</b> pound</span>
+    </div>
+  </div>
+</div>
+
+<!-- pause -->
+<div id="pause-screen" class="hidden">
+  <div class="title-inner">
+    <h2>Paused</h2>
+    <button id="btn-resume" class="menu-btn">▶ Resume</button>
+    <button id="btn-quit" class="menu-btn">💾 Save & Quit to Title</button>
+    <div class="controls-card">
+      <span>WASD move · LMB throw · RMB aim · Space jump · Shift sprint/dash</span>
+      <span>J skill tree · F swing · Q frenzy · E roar/talk · R bomb · V boomerang · T shield · C roll · X pound</span>
+    </div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="fps"></div>
+  <div id="zone-label"></div>
+  <div id="status-corner">
+    <div id="level-ring"><span id="level-badge">1</span></div>
+    <div class="bars">
+      <div class="bar hp"><div id="hp-fill"></div><span id="hp-text"></span></div>
+      <div class="bar xp"><div id="xp-fill"></div><span id="xp-pop"></span></div>
+      <div id="sp-badge"></div>
+    </div>
+  </div>
+  <div id="quest-tracker">
+    <div id="quest-title"></div>
+    <div id="quest-objective"></div>
+  </div>
+  <div id="hotbar"></div>
+  <div id="crosshair"><span></span></div>
+  <div id="boss-bar"><div id="boss-name"></div><div class="boss-track"><div id="boss-fill"></div></div></div>
+</div>
+
+<div id="notify-stack"></div>
+<div id="prompt"></div>
+<div id="hurt-vignette"></div>
+
+<!-- cutscene chrome -->
+<div id="bar-top" class="cine-bar"></div>
+<div id="bar-bottom" class="cine-bar"></div>
+<div id="subtitle"></div>
+<div id="skip-hint">Enter / click — next · Esc — skip</div>
+<div id="dialogue">
+  <div id="dialogue-name"></div>
+  <div id="dialogue-text"></div>
+</div>
+
+<!-- skill tree -->
+<div id="skilltree">
+  <div class="tree-header">
+    <h2>🌳 Skill Tree</h2>
+    <div class="tree-meta">Level <span id="tree-level">1</span> · <span id="tree-points">0</span> points</div>
+    <button id="tree-close">✕ &nbsp;Close (J)</button>
+  </div>
+  <div class="tree-scroll">
+    <div class="tree-canvas">
+      <svg id="tree-lines"></svg>
+      <div id="tree-nodes"></div>
+    </div>
+  </div>
+  <div id="tree-tooltip"></div>
+</div>
+
+<!-- death / victory -->
+<div id="death-overlay"><h2>🌀 You blacked out…</h2><p>The jungle spirits carry you home.</p></div>
+<div id="victory-overlay">
+  <div class="title-inner">
+    <h1>👑 THE GOLDEN BANANA IS YOURS</h1>
+    <p id="victory-stats"></p>
+    <button id="btn-victory-continue" class="menu-btn">🌴 Keep exploring</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
